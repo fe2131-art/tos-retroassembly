@@ -1,0 +1,131 @@
+version: "3.8"
+
+services:
+  __APP_ID__:
+    # RetroAssembly v7.261011.1345 is a personal
+    # retro game collection cabinet in your
+    # browser, in one container on your
+    # TerraMaster NAS: a web UI at
+    # http://<NAS>:18992/ where each user keeps
+    # a library of retro games, plays them in
+    # the browser with keyboard, gamepad or
+    # on-screen controls, and saves and resumes
+    # game states. Packaged unmodified from the
+    # upstream author's official Docker Hub
+    # image
+    # arianrhodsandlot/retroassembly:v7.261011.1345,
+    # version-pinned for amd64 and arm64
+    # (verified from the Docker Hub API), not
+    # latest. One Node.js container with an
+    # embedded SQLite database; no external
+    # database or service is needed. Licence:
+    # MIT (upstream LICENSE bundled verbatim as
+    # upstream-LICENSE.txt). RetroAssembly is a
+    # trademark of its owner and the name is not
+    # used to endorse this package.
+    # Games: this package contains no commercial
+    # ROMs and has no ROM download, search or
+    # store function. You upload ROM (and BIOS)
+    # files yourself, and you must only upload
+    # files you own or are otherwise legally
+    # entitled to use; the same applies to BIOS
+    # files some platforms need. The built-in
+    # demo page lists free homebrew games from
+    # the RetroBrews project, fetched by your
+    # browser from a CDN when you play one.
+    image: arianrhodsandlot/retroassembly:v7.261011.1345
+    container_name: __APP_ID__
+    restart: unless-stopped
+    # One mount: the whole app data folder is
+    # /app/data inside the container. It holds
+    # the SQLite database retroassembly.sqlite
+    # (accounts with argon2id password hashes,
+    # sessions, library metadata, preferences)
+    # and storage/ with the uploaded ROM and
+    # BIOS files and the saved game states and
+    # thumbnails. Privacy: all of that lives
+    # only in this folder; whoever can read the
+    # folder or its backups can read the ROMs,
+    # saves and account data, and deleting the
+    # folder deletes them. The data directory
+    # must exist before start, which this mount
+    # provides.
+    volumes:
+      - /Volume1/DockerAppData/__APP_ID__:/app/data
+    # Web UI on this one published port:
+    # http://<NAS>:18992/ (8000 inside the
+    # container). Plain HTTP.
+    # Authentication: local username and
+    # password accounts are built in and work on
+    # their own; no external identity provider
+    # is needed or configured (the optional
+    # OIDC and Supabase modes upstream offers
+    # stay off because their variables are not
+    # set). No fixed or default credential is
+    # packaged. On first start, open
+    # http://<NAS>:18992/ promptly and register
+    # your account: the first account created
+    # is the super user. Registration stays
+    # open afterwards and upstream offers no
+    # switch to close it, so anyone who can
+    # reach the port can create their own
+    # account and upload files that consume NAS
+    # disk space. Keep port 18992 on a trusted
+    # LAN only; never expose it to the internet
+    # or forward it through your router.
+    ports:
+      - "18992:8000"
+    # No OIDC, Supabase, storage host or other
+    # external service is configured, and this
+    # file contains no credential or secret.
+    # The metadata lookup described below keeps
+    # its upstream default hosts.
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+    # Runs as the unprivileged user 1000:1000,
+    # the node user the official image itself
+    # contains; no root phase. Everything the
+    # server writes is inside /app/data (the app
+    # data folder above: database, ROM and BIOS
+    # storage, saved states), it only reads its
+    # own program files, and it listens on the
+    # unprivileged port 8000, so no root
+    # operation is needed. The app data folder
+    # must be writable by this user. No
+    # privileged mode, host networking, devices
+    # or Docker socket are used.
+    user: "1000:1000"
+    # Healthcheck: the image ships none, so the
+    # compose adds one with the image's own
+    # Node.js runtime, probing /robots.txt on
+    # loopback; it answers once the server is
+    # up and needs no account.
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8000/robots.txt').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    # Third-party API disclosure: no telemetry
+    # or analytics and no update check were
+    # found in the upstream source. Two kinds of
+    # outside contact do happen by default.
+    # (1) When you upload a ROM, the server
+    # sends the file name, its MD5 hash and the
+    # platform to the upstream author's metadata
+    # service msleuth.arianrhodsandlot.workers.dev
+    # (fallback msleuth.fly.dev) to identify the
+    # game and fetch its name, genres and cover
+    # metadata; the ROM file itself is not sent.
+    # (2) Your browser loads emulator cores,
+    # platform artwork and cover thumbnails from
+    # the jsDelivr CDN (cdn.jsdelivr.net) and
+    # thumbnails.libretro.com, and demo homebrew
+    # games from jsDelivr, so playing needs the
+    # browser to have internet access. Nothing
+    # is sent to this package's publisher.
+
+x-app-meta:
+  web:
+    port: 18992
+    protocol: http
